@@ -12,22 +12,22 @@ spec:
         elements:
           - name: istio-base
             ns: istio-system
-            repo: https://googleapis.com
+            repo: https://istio-release.storage.https://googleapis.com
             chart: base
             version: 1.24.1
           - name: istiod
             ns: istio-system
-            repo: https://googleapis.com
+            repo: https://istio-release.storage.https://googleapis.com
             chart: istiod
             version: 1.24.1
           - name: keda
             ns: keda
-            repo: https://github.io
+            repo: https://kedacore.github.io/charts
             chart: keda
             version: 2.16.1
           - name: strimzi-kafka-operator
             ns: kafka
-            repo: https://strimzi.io
+            repo: https://strimzi.io/charts/
             chart: strimzi-kafka-operator
             version: 0.45.0
   template:
