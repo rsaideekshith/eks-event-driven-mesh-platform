@@ -1,0 +1,104 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    istio-injection: enabled
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-producer
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders-producer
+  template:
+    metadata:
+      labels:
+        app: orders-producer
+    spec:
+      containers:
+        - name: producer
+          image: python:3.12-slim
+          command: ["sh", "-c", "pip install -q fastapi uvicorn kafka-python-ng && python -c 'from fastapi import FastAPI; import uvicorn; app=FastAPI(); app.get(\"/health\")(lambda: {\"status\":\"ok\"}); uvicorn.run(app, host=\"0.0.0.0\", port=8000)'"]
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-producer
+  namespace: default
+spec:
+  selector:
+    app: orders-producer
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-consumer
+  namespace: default
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: orders-consumer
+      version: v1
+  template:
+    metadata:
+      labels:
+        app: orders-consumer
+        version: v1
+    spec:
+      containers:
+        - name: consumer
+          image: python:3.12-slim
+          command: ["sh", "-c", "pip install -q kafka-python-ng && python -c 'import time; print(\"Consumer worker active\"); time.sleep(3600)'"]
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: orders-producer-dr
+  namespace: default
+spec:
+  host: orders-producer
+  subsets:
+    - name: v1
+      labels:
+        app: orders-producer
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: orders-producer-vs
+  namespace: default
+spec:
+  hosts:
+    - orders-producer
+  http:
+    - route:
+        - destination:
+            host: orders-producer
+            subset: v1
+          weight: 100
